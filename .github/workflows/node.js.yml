@@ -1,39 +1,64 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
-
 name: Node.js CI
 
 on:
   push:
     branches: [ "Komari" ]
-  pull_request: 
+  pull_request:
     branches: [ "Komari" ]
 
 jobs:
-  build: 
+  build:
+    runs-on: ubuntu-latest
 
-    runs-on:  ubuntu-latest
-
-    strategy: 
+    strategy:
       matrix:
-        node-version: [20.x,22.x]
-        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
+        node-version: [20.x, 22.x]
 
-    steps:  
-    - uses: actions/checkout@v4
-    - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ matrix.node-version }}
-        cache: 'npm'
-    - run:  npm ci
-    - run: npm run build
-    
-    # 上传构建产物
-    - name: Upload build artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: build-output
-        path: .next/
-        if-no-files-found: warn
-        retention-days: 7
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: List build outputs (debug)
+        run: |
+          echo "pwd: $(pwd)"
+          ls -la
+          echo "check .next and subfolders:"
+          ls -la .next || true
+          ls -la .next/standalone || true
+          ls -la .next/static || true
+          find . -maxdepth 2 -type d \( -name ".next" -o -name "standalone" -o -name "static" \) -print -exec ls -la {} \;
+
+      - name: Create zip of .next (if exists)
+        run: |
+          set -e
+          ZIP_NAME="build-output-${{ matrix.node-version }}.zip"
+          if [ -d ".next" ]; then
+            echo "Zipping .next -> $ZIP_NAME"
+            # -r 递归，-q 静默（可移除查看详细输出）
+            zip -r "$ZIP_NAME" .next
+            echo "Zip created: $(du -sh $ZIP_NAME || true)"
+          else
+            echo "No .next directory found; skipping zip creation."
+            # 创建一个空占位文件，避免 upload-artifact 报错（可选）
+            # echo "no-artifact" > "$ZIP_NAME"
+          fi
+
+      - name: Upload zipped build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          # artifact 名包含 node 版本，便于区分
+          name: build-output-${{ matrix.node-version }}
+          path: build-output-${{ matrix.node-version }}.zip
+          if-no-files-found: warn
+          retention-days: 7
