@@ -27,7 +27,7 @@ jobs:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
     - run:  npm ci
-    - run: npm run build --if-present
+    - run: npm run build
     
     # 上传构建产物
     - name: Upload build artifacts
