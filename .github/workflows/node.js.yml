@@ -35,8 +35,6 @@ jobs:
       with:
         name: build-output
         path: |
-          dist/
-          build/
-          out/
+          .next/
         if-no-files-found: warn
         retention-days: 7
